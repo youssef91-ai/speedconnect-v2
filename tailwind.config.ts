@@ -10,52 +10,46 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["DM Sans", "sans-serif"],
-        display: ["Syne", "sans-serif"],
+        sans: ["Inter", "system-ui", "sans-serif"],
+        mono: ["JetBrains Mono", "monospace"],
       },
       colors: {
         bg: {
-          primary: "#080b14",
-          secondary: "#0d1120",
-          card: "rgba(15, 20, 35, 0.8)",
+          base:     "#06080f",
+          surface:  "#0b0e1a",
+          elevated: "#0f1321",
+          overlay:  "#131727",
         },
         brand: {
-          blue: "#3b82f6",
-          cyan: "#06b6d4",
-          green: "#10b981",
-          amber: "#f59e0b",
-          red: "#ef4444",
-        },
-        border: {
-          DEFAULT: "rgba(99, 179, 237, 0.12)",
-          hover: "rgba(99, 179, 237, 0.3)",
-        },
-      },
-      backgroundImage: {
-        "hero-gradient": "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(59, 130, 246, 0.15) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 80% 30%, rgba(6, 182, 212, 0.08) 0%, transparent 50%)",
-        "card-gradient": "linear-gradient(135deg, rgba(15, 20, 40, 0.8) 0%, rgba(10, 14, 30, 0.9) 100%)",
-        "blue-glow": "radial-gradient(circle at center, rgba(59, 130, 246, 0.2) 0%, transparent 70%)",
-      },
-      animation: {
-        "spin-slow": "spin 8s linear infinite",
-        "pulse-slow": "pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "float": "float 6s ease-in-out infinite",
-        "glow": "glow 3s ease-in-out infinite",
-      },
-      keyframes: {
-        float: {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-10px)" },
-        },
-        glow: {
-          "0%, 100%": { opacity: "0.5" },
-          "50%": { opacity: "1" },
+          indigo: "#6366f1",
+          "indigo-light": "#818cf8",
+          cyan:   "#22d3ee",
+          violet: "#a78bfa",
+          emerald:"#34d399",
+          rose:   "#fb7185",
+          amber:  "#fbbf24",
         },
       },
       boxShadow: {
-        "glow-blue": "0 0 40px rgba(59, 130, 246, 0.3), 0 0 80px rgba(59, 130, 246, 0.1)",
-        "glow-cyan": "0 0 40px rgba(6, 182, 212, 0.2)",
-        "card": "0 4px 40px rgba(0, 0, 0, 0.4)",
+        "glow-indigo": "0 0 40px rgba(99,102,241,0.3), 0 0 80px rgba(99,102,241,0.1)",
+        "glow-cyan":   "0 0 40px rgba(34,211,238,0.2)",
+        "glow-sm":     "0 0 20px rgba(99,102,241,0.2)",
+        "card":        "0 8px 40px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.04) inset",
+      },
+      backgroundImage: {
+        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+      },
+      animation: {
+        "spin-slow":     "spin 8s linear infinite",
+        "spin-slow-rev": "spin 12s linear infinite reverse",
+        "pulse-slow":    "pulse 3s ease-in-out infinite",
+        "float":         "float 6s ease-in-out infinite",
+      },
+      keyframes: {
+        float: {
+          "0%,100%": { transform: "translateY(0)" },
+          "50%":     { transform: "translateY(-12px)" },
+        },
       },
     },
   },

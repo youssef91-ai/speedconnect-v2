@@ -4,24 +4,22 @@ import { useEffect, useRef, useState } from "react";
 interface SpeedGaugeProps {
   value: number;
   maxValue?: number;
-  label?: string;
   unit?: string;
   phase?: string;
   size?: number;
 }
 
-export default function SpeedGauge({ 
-  value, 
-  maxValue = 200, 
-  label = "", 
+export default function SpeedGauge({
+  value,
+  maxValue = 200,
   unit = "Mbps",
   phase = "idle",
-  size = 280
+  size = 320,
 }: SpeedGaugeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animValueRef = useRef(0);
-  const rafRef = useRef<number>(0);
-  const [displayValue, setDisplayValue] = useState(0);
+  const animRef   = useRef(0);
+  const curVal    = useRef(0);
+  const [display, setDisplay] = useState("0.0");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -30,180 +28,194 @@ export default function SpeedGauge({
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = size * dpr;
+    canvas.width  = size * dpr;
     canvas.height = size * dpr;
-    canvas.style.width = `${size}px`;
+    canvas.style.width  = `${size}px`;
     canvas.style.height = `${size}px`;
     ctx.scale(dpr, dpr);
 
     const cx = size / 2;
-    const cy = size / 2;
-    const r = size * 0.42;
-    const startAngle = Math.PI * 0.75;
-    const endAngle = Math.PI * 2.25;
-    const totalAngle = endAngle - startAngle;
+    const cy = size / 2 + size * 0.03;
+    const R  = size * 0.38;
+    const START = Math.PI * 0.78;
+    const END   = Math.PI * 2.22;
+    const SPAN  = END - START;
 
-    const targetValue = value;
-    let animValue = animValueRef.current;
+    const target = value;
 
-    const draw = () => {
+    const getColor = (v: number) => {
+      const pct = Math.min(v / maxValue, 1);
+      if (pct < 0.25) return { r: 251, g: 113, b: 133 };  // rose
+      if (pct < 0.5)  return { r: 251, g: 191, b:  36 };  // amber
+      if (pct < 0.75) return { r:  99, g: 102, b: 241 };  // indigo
+      return { r: 34, g: 211, b: 238 };                    // cyan
+    };
+
+    const draw = (v: number) => {
       ctx.clearRect(0, 0, size, size);
-      
-      const pct = Math.min(animValue / maxValue, 1);
-      const currentAngle = startAngle + pct * totalAngle;
+      const pct = Math.min(v / maxValue, 1);
+      const cur = START + pct * SPAN;
+      const col = getColor(v);
 
-      // Outer ring - subtle glow
+      // ── Outer decorative ring (dashed) ──
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 12, startAngle, endAngle);
-      ctx.strokeStyle = "rgba(59, 130, 246, 0.05)";
-      ctx.lineWidth = 2;
+      ctx.arc(cx, cy, R + 22, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.03)";
+      ctx.lineWidth   = 1;
+      ctx.setLineDash([3, 8]);
+      ctx.stroke();
+      ctx.restore();
+
+      // ── Track background arc ──
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, START, END);
+      ctx.strokeStyle = "rgba(255,255,255,0.05)";
+      ctx.lineWidth   = 18;
+      ctx.lineCap     = "round";
       ctx.stroke();
 
-      // Background track
+      // ── Subtle inner track fill ──
       ctx.beginPath();
-      ctx.arc(cx, cy, r, startAngle, endAngle);
-      ctx.strokeStyle = "rgba(255,255,255,0.06)";
-      ctx.lineWidth = 14;
-      ctx.lineCap = "round";
+      ctx.arc(cx, cy, R, START, END);
+      ctx.strokeStyle = "rgba(255,255,255,0.02)";
+      ctx.lineWidth   = 30;
+      ctx.lineCap     = "round";
       ctx.stroke();
 
-      // Tick marks
-      const ticks = [0, 25, 50, 75, 100, 125, 150, 175, 200];
-      ticks.forEach(tick => {
-        if (tick > maxValue) return;
-        const tickPct = tick / maxValue;
-        const tickAngle = startAngle + tickPct * totalAngle;
-        const isMain = tick % 50 === 0;
-        const inner = r - (isMain ? 20 : 14);
-        const outer = r - 4;
-        
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(tickAngle) * inner, cy + Math.sin(tickAngle) * inner);
-        ctx.lineTo(cx + Math.cos(tickAngle) * outer, cy + Math.sin(tickAngle) * outer);
-        ctx.strokeStyle = isMain ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.12)";
-        ctx.lineWidth = isMain ? 2 : 1;
-        ctx.stroke();
-
-        if (isMain && tick > 0) {
-          const labelRadius = r - 32;
-          ctx.fillStyle = "rgba(255,255,255,0.3)";
-          ctx.font = `${size * 0.042}px DM Sans`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(tick.toString(), 
-            cx + Math.cos(tickAngle) * labelRadius, 
-            cy + Math.sin(tickAngle) * labelRadius
-          );
-        }
-      });
-
-      // Value arc - gradient
-      if (pct > 0) {
+      // ── Value arc with gradient ──
+      if (pct > 0.002) {
         const grad = ctx.createLinearGradient(
-          cx + Math.cos(startAngle) * r, cy + Math.sin(startAngle) * r,
-          cx + Math.cos(currentAngle) * r, cy + Math.sin(currentAngle) * r
+          cx + Math.cos(START) * R, cy + Math.sin(START) * R,
+          cx + Math.cos(cur)   * R, cy + Math.sin(cur)   * R
         );
-        
-        const speed = animValue;
-        if (speed < 25) {
-          grad.addColorStop(0, "#ef4444");
-          grad.addColorStop(1, "#f97316");
-        } else if (speed < 75) {
-          grad.addColorStop(0, "#f97316");
-          grad.addColorStop(1, "#f59e0b");
-        } else if (speed < 150) {
-          grad.addColorStop(0, "#3b82f6");
-          grad.addColorStop(1, "#06b6d4");
-        } else {
-          grad.addColorStop(0, "#06b6d4");
-          grad.addColorStop(1, "#10b981");
-        }
+        grad.addColorStop(0,   `rgba(${col.r},${col.g},${col.b},0.5)`);
+        grad.addColorStop(0.6, `rgba(${col.r},${col.g},${col.b},0.85)`);
+        grad.addColorStop(1,   `rgba(${col.r},${col.g},${col.b},1)`);
 
         ctx.beginPath();
-        ctx.arc(cx, cy, r, startAngle, currentAngle);
+        ctx.arc(cx, cy, R, START, cur);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 14;
-        ctx.lineCap = "round";
+        ctx.lineWidth   = 18;
+        ctx.lineCap     = "round";
         ctx.stroke();
 
-        // Glow effect on tip
-        const tipX = cx + Math.cos(currentAngle) * r;
-        const tipY = cy + Math.sin(currentAngle) * r;
-        const glowGrad = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 20);
-        glowGrad.addColorStop(0, "rgba(59, 130, 246, 0.6)");
-        glowGrad.addColorStop(1, "rgba(59, 130, 246, 0)");
+        // ── Tip glow ──
+        const tipX = cx + Math.cos(cur) * R;
+        const tipY = cy + Math.sin(cur) * R;
+        const tipGlow = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 28);
+        tipGlow.addColorStop(0,   `rgba(${col.r},${col.g},${col.b},0.7)`);
+        tipGlow.addColorStop(0.5, `rgba(${col.r},${col.g},${col.b},0.2)`);
+        tipGlow.addColorStop(1,   "transparent");
         ctx.beginPath();
-        ctx.arc(tipX, tipY, 20, 0, Math.PI * 2);
-        ctx.fillStyle = glowGrad;
+        ctx.arc(tipX, tipY, 28, 0, Math.PI * 2);
+        ctx.fillStyle = tipGlow;
         ctx.fill();
       }
 
-      // Center needle
-      const needleAngle = startAngle + pct * totalAngle;
-      const needleLen = r * 0.65;
-      const needleX = cx + Math.cos(needleAngle) * needleLen;
-      const needleY = cy + Math.sin(needleAngle) * needleLen;
+      // ── Speed ticks ──
+      const majors = [0, 50, 100, 150, 200];
+      const minors = [25, 75, 125, 175];
+      [...majors, ...minors].forEach(tick => {
+        if (tick > maxValue) return;
+        const t  = tick / maxValue;
+        const a  = START + t * SPAN;
+        const isMaj = majors.includes(tick);
+        const len = isMaj ? 12 : 7;
+        const ri  = R - 26 - len;
+        const ro  = R - 26;
 
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * ri, cy + Math.sin(a) * ri);
+        ctx.lineTo(cx + Math.cos(a) * ro, cy + Math.sin(a) * ro);
+        ctx.strokeStyle = isMaj ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.1)";
+        ctx.lineWidth   = isMaj ? 1.5 : 1;
+        ctx.lineCap     = "round";
+        ctx.stroke();
+
+        if (isMaj && tick > 0) {
+          const lr = R - 45;
+          ctx.fillStyle  = "rgba(255,255,255,0.22)";
+          ctx.font       = `${Math.round(size * 0.038)}px Inter, sans-serif`;
+          ctx.textAlign  = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tick.toString(), cx + Math.cos(a) * lr, cy + Math.sin(a) * lr);
+        }
+      });
+
+      // ── Needle ──
+      const needleLen  = R * 0.62;
+      const needleTail = R * 0.12;
+      const nx  = cx + Math.cos(cur) * needleLen;
+      const ny  = cy + Math.sin(cur) * needleLen;
+      const tnx = cx - Math.cos(cur) * needleTail;
+      const tny = cy - Math.sin(cur) * needleTail;
+
+      // needle shadow
+      ctx.save();
+      ctx.shadowColor = `rgba(${col.r},${col.g},${col.b},0.5)`;
+      ctx.shadowBlur  = 8;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(needleX, needleY);
+      ctx.moveTo(tnx, tny);
+      ctx.lineTo(nx, ny);
       ctx.strokeStyle = "rgba(255,255,255,0.9)";
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
+      ctx.lineWidth   = 1.5;
+      ctx.lineCap     = "round";
       ctx.stroke();
+      ctx.restore();
 
-      // Center dot
-      const centerGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 10);
-      centerGrad.addColorStop(0, "rgba(99, 179, 237, 0.9)");
-      centerGrad.addColorStop(1, "rgba(59, 130, 246, 0.3)");
+      // ── Hub ──
+      const hubGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 12);
+      hubGrad.addColorStop(0, `rgba(${col.r},${col.g},${col.b},0.9)`);
+      hubGrad.addColorStop(1, "rgba(15,19,35,1)");
       ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fillStyle = centerGrad;
+      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+      ctx.fillStyle = hubGrad;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "white";
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
       ctx.fill();
     };
 
     const animate = () => {
-      const diff = targetValue - animValue;
-      if (Math.abs(diff) > 0.1) {
-        animValue += diff * 0.08;
-        animValueRef.current = animValue;
-        setDisplayValue(Math.round(animValue * 10) / 10);
+      const diff = target - curVal.current;
+      if (Math.abs(diff) > 0.05) {
+        curVal.current += diff * 0.07;
       } else {
-        animValue = targetValue;
-        animValueRef.current = animValue;
-        setDisplayValue(targetValue);
+        curVal.current = target;
       }
-      draw();
-      rafRef.current = requestAnimationFrame(animate);
+      const v = curVal.current;
+      const rounded = v >= 100 ? Math.round(v).toString() : v.toFixed(1);
+      setDisplay(rounded);
+      draw(v);
+      animRef.current = requestAnimationFrame(animate);
     };
 
-    rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current);
+    cancelAnimationFrame(animRef.current);
+    animRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animRef.current);
   }, [value, maxValue, size]);
 
   return (
-    <div className="relative flex flex-col items-center">
-      <canvas ref={canvasRef} className="drop-shadow-2xl" />
-      <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ paddingTop: size * 0.18 }}>
-        <div className="text-center">
-          <div 
-            className="font-display font-800 leading-none tabular-nums transition-all duration-300"
-            style={{ fontSize: size * 0.18, color: displayValue === 0 ? "rgba(255,255,255,0.2)" : "white" }}
-          >
-            {displayValue >= 100 ? Math.round(displayValue) : displayValue.toFixed(1)}
-          </div>
-          <div className="text-[var(--text-secondary)] font-display tracking-widest uppercase" style={{ fontSize: size * 0.055 }}>
-            {unit}
-          </div>
-        </div>
+    <div className="relative flex flex-col items-center select-none">
+      <canvas ref={canvasRef} />
+      {/* Centred readout overlaid on the gauge */}
+      <div
+        className="absolute flex flex-col items-center justify-center pointer-events-none"
+        style={{ top: "36%", left: "50%", transform: "translate(-50%,-50%)" }}
+      >
+        <span
+          className="font-black tabular-nums leading-none tracking-tight"
+          style={{ fontSize: size * 0.155, color: display === "0.0" ? "rgba(255,255,255,0.18)" : "white" }}
+        >
+          {display}
+        </span>
+        <span className="text-[var(--text-muted)] font-semibold tracking-[0.2em] uppercase mt-0.5"
+          style={{ fontSize: size * 0.052 }}>
+          {unit}
+        </span>
       </div>
-      {label && (
-        <div className="mt-1 text-[var(--text-secondary)] text-sm font-display tracking-wide uppercase">{label}</div>
-      )}
     </div>
   );
 }
